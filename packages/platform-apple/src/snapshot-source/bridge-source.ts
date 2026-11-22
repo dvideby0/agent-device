@@ -251,6 +251,19 @@ function createAcquisition(
   const nodes = Object.freeze(
     decoded.nodes.map((node) => Object.freeze({ ...node, pid: target.pid })),
   );
+  const keyboard = observeCompleteTreeKeyboard({
+    nodes,
+    viewport: decoded.viewport.kind === 'reported' ? decoded.viewport.rect : null,
+    complete: !truncated,
+  });
+  // A docked keyboard with no node holding keyboard focus: the input it types into is absent from
+  // the tree, as when an accessibility element such as a React Native `Pressable` around a
+  // `TextInput` stands in for it as the app's responder. The tree cannot name that input, so the
+  // source refuses the screen and the route serves the runner, which reaches the input through the
+  // app's responder element.
+  if (keyboard.kind === 'derived' && !nodes.some((node) => node.focused === true)) {
+    throw snapshotSourceError('unsupported', 'keyboard-focus-outside-tree');
+  }
   const residue = createAcquisitionResidue(hint, truncated, decoded.viewport);
   const lineage = Object.freeze({
     ...(target.targetId ? { targetId: target.targetId } : {}),
@@ -261,11 +274,7 @@ function createAcquisition(
     nodes,
     truncated,
     viewport: decoded.viewport,
-    keyboard: observeCompleteTreeKeyboard({
-      nodes,
-      viewport: decoded.viewport.kind === 'reported' ? decoded.viewport.rect : null,
-      complete: !truncated,
-    }),
+    keyboard,
     lineage,
     residue,
   };
